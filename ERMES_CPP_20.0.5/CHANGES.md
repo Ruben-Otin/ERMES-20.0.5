@@ -102,6 +102,17 @@ Every modified spot carries a comment in the code explaining what changed and wh
 - Note: the sandbox where this was prepared has a single core, so the parallel speed-up
   could not be measured; single-thread speed is unchanged. Please benchmark on a node.
 
+### Periodic boundary conditions (`sources/modeler.cpp`, `Modeler::Set_FrontBack_PBC`) ( after 20.0.5 )
+- Pairing Front and Back nodes searched the whole Back list for every Front node, inside an
+  `omp critical` copy of the list: O(N^2), and threads gave little. On a cold-plasma model with
+  66 000 mesh nodes it took 3918 s of a 4032 s run. The Back nodes are now put in a uniform
+  grid of cells and each search looks only at nearby cells: about O(N) for copied, roughly
+  uniform faces (19 000 nodes, GCC build: 258 s before, under 1 s after).
+- The pairs are the ones the old search gave with one thread (ties to the larger Back id);
+  results are byte-for-byte identical on a test model. The pairing is serial and deterministic.
+- Faces that do not match in XY, or a few Back nodes far from a dense cluster, can make the
+  search slower, at worst O(N^2), still much faster than the old search. `Set_RightLeft_PBC` is not changed.
+
 ### Build
 - `-O3` instead of `-O2`; optional `NATIVE=1` (`-march=native`).
 

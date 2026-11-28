@@ -58,6 +58,8 @@
 #include "../linear_solvers/kratos_linear_solvers.h"
 
 #include <algorithm>
+#include <cmath>
+#include <vector>
 #include <iostream>
 #include <cstdlib>
 #include <cstdio>
@@ -4483,85 +4485,140 @@ namespace Kratos
             BackNodesList.sort  ();
             BackNodesList.unique();
 
-            // Get the closest Back node to the Front node proyection on Back plane
-            Node::Pointer pFNode;
-            Node::Pointer pBNode;
+            // Pair every Front node with the closest Back node in the XY plane. Front nodes are taken in increasing
+            // id, each Back node is used once, and a tie goes to the larger Back id: the pairs the previous linear
+            // search gave when run with one thread. The Back nodes are put in a uniform grid of square cells, so a
+            // search looks at a few cells instead of every Back node: about O(N) in total for matching, roughly
+            // uniform faces, instead of O(N^2). Faces that do not match in XY, or a few Back nodes far from a
+            // dense cluster, can make searches walk many empty cells, at worst O(N^2) again (each cell visit is
+            // much cheaper than a node of the previous search). The pairing is serial, so it no longer depends
+            // on thread timing.
+            std::vector<int> BackIds( BackNodesList.begin(), BackNodesList.end() );
 
-            double MinDistance_Old; 
-            double MinDistance_New; 
+            const size_t nBack = BackIds.size();
 
-            double FX, FY;
-            double BX, BY;
+            std::vector<double> BackX( nBack ), BackY( nBack );
 
-            int Closest_BNodeId; 
-            int FNodeId;
+            double xMin = 0.0, xMax = 0.0, yMin = 0.0, yMax = 0.0;
 
-            std::list<int> BackList_Updated;
-
-            std::list<int>::iterator lit;
-
-            Vector<int> FrontNodesVector; 
-
-            for ( lit = FrontNodesList.begin(); lit != FrontNodesList.end(); ++lit )
+            for( size_t k = 0; k < nBack; k++ )
             {
-                FrontNodesVector.push_back( *lit );
+                Node::Pointer pBNode = mpModel->GetNode( BackIds[k]-1 );
+
+                BackX[k] = pBNode->X();
+                BackY[k] = pBNode->Y();
+
+                if( k == 0 ) { xMin = xMax = BackX[k]; yMin = yMax = BackY[k]; }
+
+                xMin = std::min( xMin, BackX[k] ); xMax = std::max( xMax, BackX[k] );
+                yMin = std::min( yMin, BackY[k] ); yMax = std::max( yMax, BackY[k] );
             }
 
-            omp_set_num_threads( mItSolverNumThreads );
+            // About one Back node per cell on a face about as wide as it is long ( A on a face of aspect ratio A )
+            const int    nSide = std::max( 1, (int) std::ceil( std::sqrt( (double) nBack ) ) );
+            const double span  = std::max( xMax - xMin, yMax - yMin );
+            const double hCell = ( span > 0.0 ) ? span / nSide : 1.0;
+            const int    nCx   = (int) std::floor( ( xMax - xMin ) / hCell ) + 1;
+            const int    nCy   = (int) std::floor( ( yMax - yMin ) / hCell ) + 1;
 
-		    int nthreads = omp_get_num_threads();
-
-            #pragma omp parallel private( MinDistance_Old, MinDistance_New, Closest_BNodeId, FNodeId, FX, FY, BX, BY, pFNode, pBNode, lit, BackList_Updated ) shared( FrontNodesVector, BackNodesList )   
+            // Cell index of a point, clamped to the grid ( a point outside the grid goes to the nearest border cell )
+            struct CellIndex
             {
-                #pragma omp for 
-                for( int i=0; i<FrontNodesVector.size(); i++ )
+                double o; double h; int n;
+                int operator()( double v ) const
                 {
-                    FNodeId = FrontNodesVector[i];
-                
-                    pFNode = mpModel->GetNode( FNodeId-1 );
+                    double c = std::floor( ( v - o ) / h );
+                    if( !( c > 0.0 ) ) return 0;
+                    if( c > n - 1 ) return n - 1;
+                    return (int) c;
+                }
+            };
 
-                    FX = pFNode->X();
-                    FY = pFNode->Y();
+            const CellIndex cellX = { xMin, hCell, nCx };
+            const CellIndex cellY = { yMin, hCell, nCy };
 
-                    Fix_All_DOFs_In_Node( pFNode );
-                   
-                    MinDistance_Old = 1e12;
+            // Back nodes of each cell, in increasing id; a node is erased from its cell once it is paired
+            std::vector< std::vector<size_t> > Cells( (size_t) nCx * nCy );
 
-                    Closest_BNodeId = -1;
+            for( size_t k = 0; k < nBack; k++ )
+            {
+                Cells[ (size_t) cellY( BackY[k] ) * nCx + cellX( BackX[k] ) ].push_back( k );
+            }
 
-                    #pragma omp critical
+            const int maxRing = std::max( nCx, nCy );
+
+            for( std::list<int>::iterator lit = FrontNodesList.begin(); lit != FrontNodesList.end(); ++lit )
+            {
+                const int FNodeId = *lit;
+
+                Node::Pointer pFNode = mpModel->GetNode( FNodeId-1 );
+
+                const double FX = pFNode->X();
+                const double FY = pFNode->Y();
+
+                Fix_All_DOFs_In_Node( pFNode );
+
+                const int cx = cellX( FX );
+                const int cy = cellY( FY );
+
+                double MinDistance = 1e12;
+                long   Closest     = -1;     // index in BackIds
+
+                // Rings of cells around ( cx, cy ). Every point of a cell in ring r is at least ( r - 1 ) * hCell
+                // from ( FX, FY ), so once that exceeds the best distance no later ring can hold a closer node or
+                // a tie. The small margin guards against rounding in the cell index ( of order 1e-16 * sqrt(N) *
+                // hCell ); it can only make the search look at one ring more, never one fewer.
+                for( int r = 0; r <= maxRing; r++ )
+                {
+                    if( Closest >= 0 && ( r - 1 ) * hCell > MinDistance + 1e-9 * hCell ) break;
+
+                    for( int iy = cy - r; iy <= cy + r; iy++ )
                     {
-                       BackList_Updated = BackNodesList;
-                    }
+                        if( iy < 0 || iy >= nCy ) continue;
 
-                    for( lit = BackList_Updated.begin(); lit != BackList_Updated.end(); lit++ )
-                    {
-                        pBNode = mpModel->GetNode( (*lit)-1 );
-                    
-                        BX = pBNode->X();
-                        BY = pBNode->Y();
-                    
-                        MinDistance_New = sqrt( ( FX - BX )*( FX - BX ) + ( FY - BY )*( FY - BY ) );
-                    
-                        if ( MinDistance_New <= MinDistance_Old )
+                        // Interior rows of the ring: only its two side cells
+                        const int step = ( iy == cy - r || iy == cy + r ) ? 1 : std::max( 1, 2 * r );
+
+                        for( int ix = cx - r; ix <= cx + r; ix += step )
                         {
-                            Closest_BNodeId = (*lit);
-                            
-                            MinDistance_Old = MinDistance_New;
+                            if( ix < 0 || ix >= nCx ) continue;
+
+                            const std::vector<size_t> & cell = Cells[ (size_t) iy * nCx + ix ];
+
+                            for( size_t j = 0; j < cell.size(); j++ )
+                            {
+                                const size_t k = cell[j];
+
+                                const double d = sqrt( ( FX - BackX[k] )*( FX - BackX[k] ) + ( FY - BackY[k] )*( FY - BackY[k] ) );
+
+                                // As the linear search: "<=" over Back nodes in increasing id keeps the larger id on a tie
+                                if( d < MinDistance || ( d == MinDistance && ( Closest < 0 || BackIds[k] > BackIds[Closest] ) ) )
+                                {
+                                    Closest     = (long) k;
+                                    MinDistance = d;
+                                }
+                            }
                         }
                     }
-                    
-                    #pragma omp critical
-                    {
-                        // No partner node left ( different number of nodes on the periodic faces )
-                        if( Closest_BNodeId < 0 ) Send_Error_Msg( "Periodic boundary condition: no matching node on the opposite face", "Please, use identical ( copied ) meshes on both periodic faces.", 1 );
-
-                        mPBC_NodeNodePairs_Front[ FNodeId ] = Closest_BNodeId;
-
-                        BackNodesList.remove( Closest_BNodeId );
-                    }
                 }
+
+                // No partner node left ( different number of nodes on the periodic faces )
+                if( Closest < 0 )
+                {
+                    Send_Error_Msg( "Periodic boundary condition: no matching node on the opposite face", "Please, use identical ( copied ) meshes on both periodic faces.", 1 );
+
+                    continue;
+                }
+
+                mPBC_NodeNodePairs_Front[ FNodeId ] = BackIds[ Closest ];
+
+                std::vector<size_t> & home = Cells[ (size_t) cellY( BackY[Closest] ) * nCx + cellX( BackX[Closest] ) ];
+
+                home.erase( std::find( home.begin(), home.end(), (size_t) Closest ) );
             }
+
+            // Kept from the previous code: later OpenMP regions use this thread count
+            omp_set_num_threads( mItSolverNumThreads );
         }
 
         time_t bEnd; time( &bEnd );
