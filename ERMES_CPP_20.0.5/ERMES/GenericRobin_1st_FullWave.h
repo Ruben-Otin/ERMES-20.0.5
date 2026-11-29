@@ -58,6 +58,8 @@ namespace Kratos
 
         std::complex<double> Calculate_jK_div_Mu();
 
+        void Warn_Matched_Port_Not_Implemented();
+
 		void Calculate_Exterior_Normal( Vector<double>& Next );
 
 		void Calculate_NiNj_Matrix( Matrix<double>& NiNj_Matrix ); 

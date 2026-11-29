@@ -64,6 +64,12 @@ namespace Kratos
     // COMPLEX_NEUMANN_FLOW[ 4 ] = Phase  of the E field parallel to the polarization vector at the waist center
     //
     // COMPLEX_NEUMANN_FLOW[ 5 ] = 3
+    //                         ( = 4: the same Gaussian beam, with the port matched to the beam direction. The Robin term
+    //                           and its source use T = |k.n| ( I - n n ) + k_t k_t / |k.n| in place of I - n n, which
+    //                           absorbs a plane wave leaving along the mirror image of the beam direction, or back along
+    //                           it, exactly for both polarisations at any angle of incidence; 3 reflects ~tan^2(theta)/4.
+    //                           Edge formulations ( _1eg, _2eg ) only: on the nodal ones 4 runs as 3, with a warning.
+    //                           Faces at more than 60 degrees to the beam ( |k.n| < 0.5 ) keep the bare port. )
 	// 
     // SINUSOIDAL_SURFACE_CURRENT[ 0 ] = X component of the polarization vector 
     // SINUSOIDAL_SURFACE_CURRENT[ 1 ] = Y component of the polarization vector 
@@ -151,12 +157,32 @@ namespace Kratos
     }
 
     //**********************************************************************************************************************
+    //* - COMPLEX_NEUMANN_FLOW[ 5 ] = 4 ( angle-matched Gaussian-beam port ) is implemented for the edge formulations
+    //*   only ( GenericRobin_1eg / _2eg ). On this nodal formulation it runs as the bare Gaussian-beam port ( = 3 ).
+    //**********************************************************************************************************************
+    void GenericRobin_1st_FullWave::Warn_Matched_Port_Not_Implemented()
+    {
+        static bool warned = false;
+
+        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] != 4.0 ) return;
+
+        #pragma omp critical ( matched_port_warning )
+        if( !warned )
+        {
+            warned = true;
+
+            std::cout << "Warning: Gaussian beam with matched port ( flag 4 ) is not implemented for this nodal formulation; "
+                      << "running it as the bare Gaussian-beam port ( flag 3 )." << std::endl;
+        }
+    }
+
+    //**********************************************************************************************************************
     //* - jk / mu = j * w * sqrt ( ep / mu )
     //**********************************************************************************************************************	
     std::complex<double> GenericRobin_1st_FullWave::Calculate_jK_div_Mu()
     {
         // Gaussian beam 
-        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 )
+        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 || (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 4.0 )
         {
             double eo = 8.8541878176e-12;
             double mo = 3.14159265358979 * 4.0e-7;
@@ -200,7 +226,7 @@ namespace Kratos
     std::complex<double> GenericRobin_1st_FullWave::Calculate_jK()
     {
         // Gaussian beam 
-        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 )
+        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 || (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 4.0 )
         {
             double eo = 8.8541878176e-12;
             double mo = 3.14159265358979 * 4.0e-7;
@@ -696,8 +722,10 @@ namespace Kratos
 		{
             GetResidualVector_Multpl_Waves( FluxValue, ResidualVector );
 		}
-        else if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 )
+        else if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 || (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 4.0 )
         {
+            Warn_Matched_Port_Not_Implemented();
+
             GetResidualVector_Gauss_Beams( ResidualVector );
         }
     }

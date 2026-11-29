@@ -64,6 +64,12 @@ namespace Kratos
     // COMPLEX_NEUMANN_FLOW[ 4 ] = Phase  of the E field parallel to the polarization vector at the waist center
     //
     // COMPLEX_NEUMANN_FLOW[ 5 ] = 3
+    //                         ( = 4: the same Gaussian beam, with the port matched to the beam direction. The Robin term
+    //                           and its source use T = |k.n| ( I - n n ) + k_t k_t / |k.n| in place of I - n n, which
+    //                           absorbs a plane wave leaving along the mirror image of the beam direction, or back along
+    //                           it, exactly for both polarisations at any angle of incidence; 3 reflects ~tan^2(theta)/4.
+    //                           Edge formulations ( _1eg, _2eg ) only: on the nodal ones 4 runs as 3, with a warning.
+    //                           Faces at more than 60 degrees to the beam ( |k.n| < 0.5 ) keep the bare port. )
 	// 
     // SINUSOIDAL_SURFACE_CURRENT[ 0 ] = X component of the polarization vector 
     // SINUSOIDAL_SURFACE_CURRENT[ 1 ] = Y component of the polarization vector 
@@ -155,12 +161,80 @@ namespace Kratos
     }
 
     //**********************************************************************************************************************
+    //* - Port tensor matched to the beam direction ( COMPLEX_NEUMANN_FLOW[ 5 ] = 4 )
+    //*
+    //*   T = |k.n| ( I - n n ) + k_t k_t / |k.n|,   k = beam direction ( SINUSOIDAL_SURFACE_CURRENT[ 3..5 ] ),
+    //*                                               k_t = k - ( k.n ) n
+    //*
+    //*   T is the exact admittance, in units of K0, of a plane wave crossing the face along k ( or its mirror image ):
+    //*   ( n x curl E )_t = -/+ jK0 T E_t. With T in place of the tangential identity of the Robin term, a wave leaving
+    //*   the domain along the mirror image of the beam direction is absorbed exactly for both polarisations ( TE sees
+    //*   K0 cos(theta), TM sees K0 / cos(theta) ). At normal incidence T = I - n n, the bare port.
+    //*   Returns false ( bare port ) for any other flag value and on faces at more than 60 degrees to the beam ( |k.n| < 0.5 ).
+    //**********************************************************************************************************************
+    bool GenericRobin_2eg_FullWave::Get_Matched_Port_Tensor( Matrix<double>& T3D )
+    {
+        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] != 4.0 ) return false;
+
+        Vector<double> Kdir( 3 );
+
+        Kdir[ 0 ] = (*mProperties)( SINUSOIDAL_SURFACE_CURRENT )[ 3 ];
+        Kdir[ 1 ] = (*mProperties)( SINUSOIDAL_SURFACE_CURRENT )[ 4 ];
+        Kdir[ 2 ] = (*mProperties)( SINUSOIDAL_SURFACE_CURRENT )[ 5 ];
+
+        double normKdir = sqrt( Kdir[ 0 ]*Kdir[ 0 ] + Kdir[ 1 ]*Kdir[ 1 ] + Kdir[ 2 ]*Kdir[ 2 ] );
+
+        if( !( normKdir > 0.0 ) ) return false;
+
+        Kdir *= ( 1.0 / normKdir );
+
+        Vector<double> Next;
+
+        Calculate_Exterior_Normal( Next );
+
+        double KdirNext = Kdir[ 0 ]*Next[ 0 ] + Kdir[ 1 ]*Next[ 1 ] + Kdir[ 2 ]*Next[ 2 ];
+
+        double absKdirNext = fabs( KdirNext );
+
+        if( absKdirNext < 0.5 )
+        {
+            static bool warned = false;
+
+            #pragma omp critical ( matched_port_warning )
+            if( !warned )
+            {
+                warned = true;
+
+                std::cout << "Warning: Gaussian beam with matched port ( flag 4 ): faces at more than 60 degrees to the beam "
+                          << "direction ( |k.n| < 0.5 ) keep the bare Gaussian-beam port ( flag 3 )." << std::endl;
+            }
+
+            return false;
+        }
+
+        // Tangential part of the beam direction
+        double Kt[ 3 ];
+
+        for( int i=0; i<3; i++ ) Kt[ i ] = Kdir[ i ] - KdirNext * Next[ i ];
+
+        for( int i=0; i<3; i++ )
+        {
+            for( int j=0; j<3; j++ )
+            {
+                T3D[ i ][ j ] = absKdirNext * ( ( ( i == j ) ? 1.0 : 0.0 ) - Next[ i ]*Next[ j ] ) + Kt[ i ] * Kt[ j ] / absKdirNext;
+            }
+        }
+
+        return true;
+    }
+
+    //**********************************************************************************************************************
     //* - jk / mu = j * w * sqrt ( ep / mu )
     //**********************************************************************************************************************	
     std::complex<double> GenericRobin_2eg_FullWave::Calculate_jK_div_Mu()
     {
         // Gaussian beam 
-        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 )
+        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 || (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 4.0 )
         {
             double eo = 8.8541878176e-12;
             double mo = 3.14159265358979 * 4.0e-7;
@@ -204,7 +278,7 @@ namespace Kratos
     std::complex<double> GenericRobin_2eg_FullWave::Calculate_jK()
     {
         // Gaussian beam 
-        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 )
+        if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 || (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 4.0 )
         {
             double eo = 8.8541878176e-12;
             double mo = 3.14159265358979 * 4.0e-7;
@@ -1015,6 +1089,21 @@ namespace Kratos
 		CMatrix[ 2 ][ 1 ] = ( Next[ 2 ]*Next[ 1 ]       ) - ( Kdir[ 2 ]*Next[ 1 ]            );
 		CMatrix[ 2 ][ 2 ] = ( Next[ 2 ]*Next[ 2 ] - 1.0 ) - ( Kdir[ 2 ]*Next[ 2 ] - KdirNext );
 
+		// Matched port ( COMPLEX_NEUMANN_FLOW[ 5 ] = 4 ): the bare Robin term acting on the incident field, n n - I,
+		// becomes the matched one, -T. The source is then -2 jK0 T E_inc,t, exact for a plane wave along the beam axis.
+		Matrix<double> T3D( 3, 3 );
+
+		if( Get_Matched_Port_Tensor( T3D ) )
+		{
+			for( int i=0; i<3; i++ )
+			{
+				for( int j=0; j<3; j++ )
+				{
+					CMatrix[ i ][ j ] -= ( Next[ i ]*Next[ j ] - ( ( i == j ) ? 1.0 : 0.0 ) ) + T3D[ i ][ j ];
+				}
+			}
+		}
+
 		// Gauss points
 		Vector<double> cX, cY, W;
 
@@ -1153,7 +1242,7 @@ namespace Kratos
 		{
             GetResidualVector_Multpl_Waves( FluxValue, ResidualVector );
 		}
-        else if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 )
+        else if( (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 3.0 || (*mProperties)( COMPLEX_NEUMANN_FLOW )[ 5 ] == 4.0 )
         {
             GetResidualVector_Gauss_Beams( ResidualVector );
         }
@@ -1199,6 +1288,32 @@ namespace Kratos
 		// Edge element matrix
 		Matrix< std::complex<double> > EdgeBaseMatrix( mNumBases, mNumBases );
 
+		// Matched port ( COMPLEX_NEUMANN_FLOW[ 5 ] = 4 ): Robin term N_i . T N_j, with T in the co-planar axes of Nx, Ny
+		Matrix<double> T3D( 3, 3 );
+
+		bool matchedPort = Get_Matched_Port_Tensor( T3D );
+
+		double Txx = 1.0, Txy = 0.0, Tyy = 1.0;
+
+		if( matchedPort )
+		{
+			Vector<double> X_axis, Y_axis;
+
+			Get_CoPlanar_XY_Axis( X_axis, Y_axis );
+
+			Txx = 0.0; Txy = 0.0; Tyy = 0.0;
+
+			for( int a=0; a<3; a++ )
+			{
+				for( int b=0; b<3; b++ )
+				{
+					Txx += X_axis[ a ] * T3D[ a ][ b ] * X_axis[ b ];
+					Txy += X_axis[ a ] * T3D[ a ][ b ] * Y_axis[ b ];
+					Tyy += Y_axis[ a ] * T3D[ a ][ b ] * Y_axis[ b ];
+				}
+			}
+		}
+
 		// Upper diagonal 
 		for( int i=0; i<mNumBases; i++ )
 		{
@@ -1206,9 +1321,20 @@ namespace Kratos
 			{
 				double sIntg_NiNj = 0.0;
 
-				for( int gp=0; gp<numGaussPoints; gp++ )
+				if( matchedPort )
 				{
-					sIntg_NiNj += W[ gp ] * ( Nx[ i ][ gp ] * Nx[ j ][ gp ] + Ny[ i ][ gp ] * Ny[ j ][ gp ] );
+					for( int gp=0; gp<numGaussPoints; gp++ )
+					{
+						sIntg_NiNj += W[ gp ] * ( Nx[ i ][ gp ] * ( Txx * Nx[ j ][ gp ] + Txy * Ny[ j ][ gp ] ) +
+						                          Ny[ i ][ gp ] * ( Txy * Nx[ j ][ gp ] + Tyy * Ny[ j ][ gp ] ) );
+					}
+				}
+				else
+				{
+					for( int gp=0; gp<numGaussPoints; gp++ )
+					{
+						sIntg_NiNj += W[ gp ] * ( Nx[ i ][ gp ] * Nx[ j ][ gp ] + Ny[ i ][ gp ] * Ny[ j ][ gp ] );
+					}
 				}
 
 				EdgeBaseMatrix[ i ][ j ] = cRobinCoeff * sIntg_NiNj;

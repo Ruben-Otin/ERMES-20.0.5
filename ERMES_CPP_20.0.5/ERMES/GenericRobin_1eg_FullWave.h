@@ -68,6 +68,8 @@ namespace Kratos
 
         std::complex<double> Calculate_jK_div_Mu();
 
+        bool Get_Matched_Port_Tensor( Matrix<double>& T3D );
+
         void Calculate_DN( double DN[ 2 ][ 3 ] );
 
 		void Calculate_Exterior_Normal( Vector<double>& Next );

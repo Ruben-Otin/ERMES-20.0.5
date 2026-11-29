@@ -209,6 +209,14 @@ $(BUILDDIR)/test_direct_solver: $(ROOT)/tests/test_direct_solver.cpp $(BUILDDIR)
 	@mkdir -p $(dir $@)
 	$(CXX) $(STD) -O2 $(OMP) $(DEFS) $(INC) $^ -o $@ $(EXTLIBS)
 
-test: $(BUILDDIR)/test_matrix_operations $(BUILDDIR)/test_direct_solver
+$(BUILDDIR)/test_matched_port: $(ROOT)/tests/test_matched_port.cpp \
+                               $(BUILDDIR)/ERMES/GenericRobin_1eg_FullWave.o $(BUILDDIR)/ERMES/GenericRobin_2eg_FullWave.o \
+                               $(BUILDDIR)/ERMES/Utils/GaussIntegrationTables.o $(BUILDDIR)/ERMES/Utils/LagrangeBases.o \
+                               $(BUILDDIR)/sources/dof.o
+	@mkdir -p $(dir $@)
+	$(CXX) $(STD) -O2 $(OMP) $(DEFS) $(INC) $^ -o $@
+
+test: $(BUILDDIR)/test_matrix_operations $(BUILDDIR)/test_direct_solver $(BUILDDIR)/test_matched_port
 	OMP_DYNAMIC=false ./$(BUILDDIR)/test_matrix_operations
 	./$(BUILDDIR)/test_direct_solver
+	./$(BUILDDIR)/test_matched_port

@@ -256,3 +256,21 @@ Every modified spot carries a comment in the code explaining what changed and wh
   new GUI fields.
 - `sources/update.cpp` does not compile and is excluded from the build (legacy).
 - `Legacy_*` folders are kept untouched.
+
+## 9. New: Gaussian beam with a matched port (`ERMES/GenericRobin_{1eg,2eg}_FullWave.cpp`)
+- New value `COMPLEX_NEUMANN_FLOW[ 5 ] = 4`: a Gaussian beam with every input as for value 3, but the
+  port's Robin term is matched to the beam direction on each face. The bare term ( I - n n ) is replaced
+  by T = |k.n| ( I - n n ) + k_t k_t / |k.n| ( k the beam direction, k_t its tangential part ), and the
+  source by the one that injects the beam exactly through this term.
+- Why: the first-order absorbing condition of value 3 is exact only at normal incidence. A beam that
+  meets its port at angle theta reflects back into the domain, about tan( theta )^2 / 4 in amplitude for
+  both polarisations ( 0.8 % at 10 deg, 3.1 % at 20 deg, 7 % at 30 deg in a vacuum-box test ). With value 4
+  the reflection of a wave leaving along the mirror direction, or back along the beam, is zero for both
+  TE and TM; the vacuum-box test gives |r| < 3e-4 at 10-30 deg ( mesh limited ).
+- Values 0 to 3 run exactly the code they ran before ( identical results files on test cases ).
+- Edge-element formulations only ( EDG_1st, EDG_2nd ). With nodal formulations value 4 runs as value 3
+  and ERMES prints a warning. Faces more than 60 deg from the beam direction ( |k.n| < 0.5 ) keep the
+  bare port ( one warning ); faces the beam leaves through inject nothing, as with value 3.
+- Unit test `tests/test_matched_port.cpp` ( `make test` ): checks the stiffness, source, fallback and
+  exit faces of both elements on random triangles. Set by editing the `.dat` file; the GiD problemtype
+  is not changed.
