@@ -261,7 +261,8 @@ Every modified spot carries a comment in the code explaining what changed and wh
 - New value `COMPLEX_NEUMANN_FLOW[ 5 ] = 4`: a Gaussian beam with every input as for value 3, but the
   port's Robin term is matched to the beam direction on each face. The bare term ( I - n n ) is replaced
   by T = |k.n| ( I - n n ) + k_t k_t / |k.n| ( k the beam direction, k_t its tangential part ), and the
-  source by the one that injects the beam exactly through this term.
+  source's ( n n - I ) part by -T, the curl term being kept: it injects a plane wave along k exactly, and
+  the beam to the same accuracy as value 3.
 - Why: the first-order absorbing condition of value 3 is exact only at normal incidence. A beam that
   meets its port at angle theta reflects back into the domain, ( 1 - cos theta ) / ( 1 + cos theta ) = tan( theta / 2 )^2 in
   amplitude for both polarisations ( 0.8 % at 10 deg, 3.1 % at 20 deg, 7 % at 30 deg in a vacuum-box test ). With value 4
@@ -278,5 +279,8 @@ Every modified spot carries a comment in the code explaining what changed and wh
   checks the stiffness and source of matched faces, that fallback faces are exactly value 3, and that
   exit faces inject nothing.
 - GiD: the Gaussian beam material has a new field `GB_port` ( Standard, the default, or Matched ), which
-  writes value 3 or 4 ( `ERMES.mat`, `11-Materials_Properties.bas` ); a material without the field writes 3.
-  The manual describes it in the Gaussian beam section of chapter 3 ( eq. GBRCMatched ).
+  writes value 3 or 4 ( `ERMES.mat`, `11-Materials_Properties.bas` ).
+  The manual describes it in the Gaussian beam section of chapter 3 ( eq. GBRCMatched ). Not checked in GiD:
+  the generated `.dat` for both values, a model saved with the previous problemtype, and the batch scripts
+  `Documents/Batch_Scripts/GiD_offscreen.bch` and `Plasma_Files/Python_Scripts/utilities.py`, which enter the
+  material's fields by position and stop with `escape` after the wave vector.
