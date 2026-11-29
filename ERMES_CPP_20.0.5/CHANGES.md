@@ -93,7 +93,7 @@ Every modified spot carries a comment in the code explaining what changed and wh
   solve. The solver refuses to factorize when the predicted peak exceeds the smaller of the limit
   and 80 % of the physical memory ( previously: factors + work above 80 % of the physical memory
   ). The prediction is an estimate for one thread's work space: on a test waveguide ( EDG_2nd,
-  0.1-5.4 GB ) it was 3-15 % above the measured peak with 1 thread, and up to 11 % below with 2
+  0.1-5.4 GB ) it was 3-15 % above the measured peak with 1 thread, and up to 12 % below with 2
   threads and 18 % below with 4, the shortfall growing with the problem size; ERMES says so when
   it runs with several threads. A run that passes the check and then runs out of memory while
   factorizing stops with the out-of-memory message ( exit 1 ) when a hard limit is set; without

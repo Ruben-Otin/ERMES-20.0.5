@@ -1143,7 +1143,7 @@ namespace Kratos
             std::cout << std::endl;
 
             // The estimate counts the work space of one thread. With several threads the measured peak was higher
-            // ( WR-90 guide, EDG_2nd, 0.4-6.8 GB: up to 13 % with 2 threads and 22 % with 4, growing with the size ).
+            // ( WR-90 guide, EDG_2nd, 0.4-6.8 GB: up to 14 % with 2 threads and 22 % with 4, growing with the size ).
             if( NumThreads > 1 )
                 std::cout << "( estimate for one thread's work space: with " << NumThreads << " threads the peak can be ~10-25 % higher )" << std::endl;
             std::cout << "Operations ~ " << MF.Operations() << ",  estimated factorization time ~ "
