@@ -67,7 +67,7 @@ namespace Kratos
     //                         ( = 4: the same Gaussian beam, with the port matched to the beam direction. The Robin term
     //                           and its source use T = |k.n| ( I - n n ) + k_t k_t / |k.n| in place of I - n n, which
     //                           absorbs a plane wave leaving along the mirror image of the beam direction, or back along
-    //                           it, exactly for both polarisations at any angle of incidence; 3 reflects ~tan^2(theta)/4.
+    //                           it, exactly for both polarisations at any angle of incidence; 3 reflects tan^2(theta/2).
     //                           Edge formulations ( _1eg, _2eg ) only: on the nodal ones 4 runs as 3, with a warning.
     //                           Faces at more than 60 degrees to the beam ( |k.n| < 0.5 ) keep the bare port. )
 	// 

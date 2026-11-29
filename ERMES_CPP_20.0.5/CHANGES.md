@@ -266,11 +266,15 @@ Every modified spot carries a comment in the code explaining what changed and wh
   meets its port at angle theta reflects back into the domain, ( 1 - cos theta ) / ( 1 + cos theta ) = tan( theta / 2 )^2 in
   amplitude for both polarisations ( 0.8 % at 10 deg, 3.1 % at 20 deg, 7 % at 30 deg in a vacuum-box test ). With value 4
   the reflection of a wave leaving along the mirror direction, or back along the beam, is zero for both
-  TE and TM; the vacuum-box test gives |r| < 3e-4 at 10-30 deg ( mesh limited ).
+  TE and TM. In a vacuum-box test, on the beam axis at 10-30 deg, |r| <= 3.3e-4 with second-order edge
+  elements at h = lambda/10 ( mesh limited ); with first-order edge elements it is 0.6 % ( TM, 20 deg ) at lambda/10 and
+  falls as about h^2.
 - Values 0 to 3 run exactly the code they ran before ( identical results files on test cases ).
 - Edge-element formulations only ( EDG_1st, EDG_2nd ). With nodal formulations value 4 runs as value 3
   and ERMES prints a warning. Faces more than 60 deg from the beam direction ( |k.n| < 0.5 ) keep the
-  bare port ( one warning ); faces the beam leaves through inject nothing and absorb the beam's plane wave exactly.
-- Unit test `tests/test_matched_port.cpp` ( `make test` ): checks the stiffness, source, fallback and
-  exit faces of both elements on random triangles. Set by editing the `.dat` file; the GiD problemtype
+  bare port ( one warning ); faces the beam leaves through inject nothing ( tested ) and, by the algebra, absorb the
+  beam's plane wave exactly.
+- Unit test `tests/test_matched_port.cpp` ( `make test` ): for both elements, on random triangles,
+  checks the stiffness and source of matched faces, that fallback faces are exactly value 3, and that
+  exit faces inject nothing. Set by editing the `.dat` file; the GiD problemtype
   is not changed.
