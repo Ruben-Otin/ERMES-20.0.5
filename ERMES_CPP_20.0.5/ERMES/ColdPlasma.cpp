@@ -1643,9 +1643,13 @@ namespace Kratos
 
 		std::cout << std::endl;
 
-		std::cout << "ERMES analysis finished." << std::endl;
+		std::cout << "ERMES analysis stopped with an error." << std::endl;
 
-		exit( EXIT_SUCCESS );
+		// Also report on stderr and return a failure status, as Modeler::Send_Error_Msg does, so batch systems
+		// (SLURM afterok, scripts) see the error; previously cold-plasma input errors returned 0
+		std::cerr << "ERMES error: " << ErrorMsg << std::endl;
+
+		exit( EXIT_FAILURE );
 	}
 
 	//***************************************************************************************************************************

@@ -77,8 +77,9 @@ Every modified spot carries a comment in the code explaining what changed and wh
   tolerance ( by the solver's own residual estimate, as in the `.info` file; "NO CONVERGENCE",
   e.g. at the iteration limit ) returned exit status 0. ERMES still writes the results, but now
   returns **2** ( `ERMES_EXIT_NOT_CONVERGED`, `complex_solver.h` ) and says so at the end of the
-  `.info` file and on stderr. Errors keep status 1. The external solver's status is not changed (
-  the shipped wrapper scripts treat any non-zero status as a failure ).
+  `.info` file and on stderr. Errors keep status 1 ( except a fatal error of the flex input
+  scanner, `YY_EXIT_FAILURE` = 2, which writes no results ). The external solver's status is not
+  changed ( the shipped wrapper scripts treat any non-zero status as a failure ).
 - **( after 20.0.5 )** Direct solver: when the factorization does not fit in memory, or every
   factorization breaks down, ERMES stopped with the misleading message "iterative solver breakdown
   ( NaN / Inf )". It now stops with the real reason ( "not enough memory: predicted peak X GB, job
@@ -97,13 +98,22 @@ Every modified spot carries a comment in the code explaining what changed and wh
   threads and 18 % below with 4, the shortfall growing with the problem size; ERMES says so when
   it runs with several threads. A run that passes the check and then runs out of memory while
   factorizing stops with the out-of-memory message ( exit 1 ) when a hard limit is set; without
-  one, the system may swap or kill the process, as before.
+  one, the system may swap or kill the process, as before. The new rule is stricter: on the test
+  waveguide, factors + work was 70 % of the measured peak and the new prediction 103 %, so a run
+  whose true peak lies between about 0.8 and 1.15 times the physical memory was attempted before
+  and is now refused, and in that band a symmetric problem whose LDL^T misses the tolerance now
+  keeps the LDL^T solution instead of running the LU retry.
 - **( after 20.0.5 )** `Kernel::Execute` caught every exception of the analysis as "External Error
   ... check memory quotas or input files". Out of memory ( `std::bad_alloc` ) is now reported as
   such, with the peak memory used and the limit, and other exceptions print their message ( e.g.
   the line of a parse error, or the data file that could not be opened ).
 - **( after 20.0.5 )** Error exits print "ERMES analysis stopped with an error." instead of "ERMES
   analysis finished.".
+- **( after 20.0.5 )** `ColdPlasma::Send_Error_Msg` still returned 0 and printed "ERMES analysis
+  finished." ( about 25 cold-plasma input errors: a missing or empty plasma, density or field
+  file, a bad profile line, an exact cyclotron resonance ). It now prints to stderr and returns
+  `EXIT_FAILURE`, as `Modeler::Send_Error_Msg` does. The unused copy in `Legacy_Elements` is
+  unchanged.
 
 ### Portability / undefined behaviour
 - `includes/compare_pdof.h`: comparator made `const` — required since C++17; the old code
