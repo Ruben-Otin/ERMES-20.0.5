@@ -522,6 +522,11 @@ HELP: Y component of the wave vector.
 QUESTION: GB_wave_vector_Z
 VALUE: 0.0
 HELP: Z component of the wave vector.
+QUESTION: ________________________#CB#(_)
+VALUE:
+QUESTION: GB_port#CB#(Standard,Matched)
+VALUE: Standard
+HELP: Robin term of the port. Standard: the first-order absorbing condition, exact only when the beam \nmeets the port face at normal incidence; at angle theta it reflects tan( theta / 2 )^2 in amplitude \n( 0.8 % at 10 deg, 7 % at 30 deg ). Matched: the term is matched to the beam direction on each face, \nso that a wave returning along the beam or its mirror direction leaves the port without reflection. \nEdge-element formulations only ( with nodal ones it runs as Standard, with a warning ); faces more \nthan 60 deg from the beam direction keep the standard term.
 END MATERIAL
 
 MATERIAL: Robin_coefficients_Quasiestatic

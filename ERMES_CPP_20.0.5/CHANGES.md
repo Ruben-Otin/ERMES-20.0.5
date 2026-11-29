@@ -276,5 +276,7 @@ Every modified spot carries a comment in the code explaining what changed and wh
   beam's plane wave exactly.
 - Unit test `tests/test_matched_port.cpp` ( `make test` ): for both elements, on random triangles,
   checks the stiffness and source of matched faces, that fallback faces are exactly value 3, and that
-  exit faces inject nothing. Set by editing the `.dat` file; the GiD problemtype
-  is not changed.
+  exit faces inject nothing.
+- GiD: the Gaussian beam material has a new field `GB_port` ( Standard, the default, or Matched ), which
+  writes value 3 or 4 ( `ERMES.mat`, `11-Materials_Properties.bas` ); a material without the field writes 3.
+  The manual describes it in the Gaussian beam section of chapter 3 ( eq. GBRCMatched ).

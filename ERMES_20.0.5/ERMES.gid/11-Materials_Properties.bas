@@ -71,7 +71,11 @@ PROPERTIES[*MatNum].SINUSOIDAL_SURFACE_CURRENT = [*MatProp(Polarization_X,real),
 // Gaussian beam Robin coefficients 
 PROPERTIES[*MatNum].COMPLEX_IBC                = [*MatProp(GB_module_E_per,real),*MatProp(GB_phase_E_per,real)];
 PROPERTIES[*MatNum].COMPLEX_IBC_2o             = [*operation(pLengthFactor*MatProp(GB_radius_par,real)),*operation(pLengthFactor*MatProp(GB_radius_per,real))];
+*if(strcmp(MatProp(GB_port),"Matched")==0)
+PROPERTIES[*MatNum].COMPLEX_NEUMANN_FLOW       = [*operation(pLengthFactor*MatProp(GB_00_X,real)),*operation(pLengthFactor*MatProp(GB_00_Y,real)),*operation(pLengthFactor*MatProp(GB_00_Z,real)),*MatProp(GB_module_E_par,real),*MatProp(GB_phase_E_par,real),4];
+*else
 PROPERTIES[*MatNum].COMPLEX_NEUMANN_FLOW       = [*operation(pLengthFactor*MatProp(GB_00_X,real)),*operation(pLengthFactor*MatProp(GB_00_Y,real)),*operation(pLengthFactor*MatProp(GB_00_Z,real)),*MatProp(GB_module_E_par,real),*MatProp(GB_phase_E_par,real),3];
+*endif
 PROPERTIES[*MatNum].SINUSOIDAL_SURFACE_CURRENT = [*MatProp(GB_polarization_X,real),*MatProp(GB_polarization_Y,real),*MatProp(GB_polarization_Z,real),*MatProp(GB_wave_vector_X,real),*MatProp(GB_wave_vector_Y,real),*MatProp(GB_wave_vector_Z,real)];
 
 *endif
