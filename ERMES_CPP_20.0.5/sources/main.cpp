@@ -7,6 +7,7 @@
 
 #include "../includes/kernel.h"
 #include "../includes/variables.h"
+#include "../linear_solvers/complex_solver.h"
 
 
 // ERMES version ( printed at start-up and by "ERMES --version" )
@@ -40,11 +41,25 @@ int main( int argc, char *argv[ ], char *envp[ ] )
 
         p_kernel->Execute( argv[ 1 ] );
 
+        delete p_kernel;
+
+        // Results are written even if a linear solve did not reach the tolerance, but the exit status says so
+        const int NotConverged = Kratos::ComplexSolver::NumNotConverged();
+
+        if( NotConverged > 0 )
+        {
+            std::cout << std::endl;
+            std::cout << "ERMES analysis finished, but " << NotConverged << " linear solve(s) did not converge." << std::endl;
+            std::cout << std::endl;
+            std::cerr << "ERMES warning: " << NotConverged << " linear solve(s) did not converge ( exit status "
+                      << ERMES_EXIT_NOT_CONVERGED << " )" << std::endl;
+
+            return ERMES_EXIT_NOT_CONVERGED;
+        }
+
         std::cout << std::endl;
 	    std::cout << "ERMES analysis finished." << std::endl;
         std::cout << std::endl;
-
-        delete p_kernel;
     }
     catch( std::exception& e )
     {

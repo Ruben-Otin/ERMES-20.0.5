@@ -5,6 +5,8 @@
 #include <cmath>
 #include <ctime>
 #include <limits>
+#include <string>
+#include <sstream>
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -1066,7 +1068,15 @@ namespace Kratos
         bool Symmetric = ( sA == SYMMETRIC_UPPER ) && ( pA_aux == NULL );
 
         const double GB  = 1073741824.0;
-        const double RAM = ComplexSparseLU::PhysicalMemoryBytes() / GB;
+
+        // Memory available ( physical memory, or a job / cgroup / ulimit -v limit if smaller ) and the kind of limit
+        std::string LimitKind;
+        const double LimitGB = MemoryLimitBytes( LimitKind ) / GB;
+
+        // Physical memory is shared with the system and other programs: keep 20 % free. A hard limit can be filled.
+        const double UsableGB = ( LimitKind == "physical memory" ) ? 0.8 * LimitGB : LimitGB;
+
+        std::string MemoryFailure;
 
         ComplexMultifrontal MF;
 
@@ -1119,20 +1129,26 @@ namespace Kratos
 
             const double FactorGB = MF.FactorEntries() * sizeof( ComplexType ) / GB;
             const double WorkGB   = 2.0 * MF.PeakFrontEntries() * sizeof( ComplexType ) / GB;
+            const double GMRESGB  = 61.0 * n * sizeof( ComplexType ) / GB;      // Krylov basis of GMRES(30): 31 + 30 vectors
+            const double InUseGB  = MemoryInUseBytes( LimitKind ) / GB;
+            const double PeakGB   = InUseGB + FactorGB + WorkGB + GMRESGB;
 
             std::cout << "Ordering: " << MF.Ordering() << ",  dense kernels: " << ComplexMultifrontal::SelectDenseKernel( NumThreads ) << std::endl;
             std::cout << "Analysis time = " << difftime( t1, t0 ) << " s,  supernodes = " << MF.NumSupernodes()
                       << ",  largest front = " << MF.MaxFrontSize() << std::endl;
-            std::cout << "Predicted memory: factors " << FactorGB << " GB + work " << WorkGB << " GB";
-            if( RAM > 0.0 ) std::cout << "   ( physical memory " << RAM << " GB )";
+            std::cout << "Predicted memory: factors " << FactorGB << " GB + work " << WorkGB << " GB + GMRES " << GMRESGB
+                      << " GB + in use " << InUseGB << " GB = peak " << PeakGB << " GB";
+            if( LimitGB > 0.0 ) std::cout << "   ( " << LimitKind << " " << LimitGB << " GB )";
             std::cout << std::endl;
             std::cout << "Operations ~ " << MF.Operations() << ",  estimated factorization time ~ "
                       << MF.Operations() / ( 1.5e9 * NumThreads ) << " s ( rough )" << std::endl;
 
-            if( ( RAM > 0.0 ) && ( FactorGB + WorkGB > 0.8 * RAM ) )
+            if( ( LimitGB > 0.0 ) && ( PeakGB > UsableGB ) )
             {
-                std::cout << "Direct solver: the factorization needs more memory than available. Use Quasi_Minimal_Residual, "
-                             "Bi_Conjugate_Gradient or the External_solver ( e.g. PETSc + MUMPS )." << std::endl;
+                std::ostringstream Msg;
+                Msg << "not enough memory: predicted peak " << PeakGB << " GB, " << LimitKind << " " << LimitGB << " GB";
+                if( UsableGB < LimitGB ) Msg << " ( " << UsableGB << " GB usable )";
+                MemoryFailure = Msg.str();
                 break;
             }
 
@@ -1146,6 +1162,16 @@ namespace Kratos
             {
                 std::cout << "Direct solver: " << ErrorMsg << std::endl;
                 MF.Clear();
+
+                // Out of memory: LU needs more memory than LDL^T, so a second attempt cannot succeed
+                if( ErrorMsg.find( "memory" ) != std::string::npos )
+                {
+                    std::ostringstream Msg;
+                    Msg << ErrorMsg << " ( predicted peak " << PeakGB << " GB, measured peak " << PeakMemoryBytes( LimitKind ) / GB
+                        << " GB, " << LimitKind << " " << LimitGB << " GB )";
+                    MemoryFailure = Msg.str();
+                    break;
+                }
                 continue;
             }
 
@@ -1159,10 +1185,28 @@ namespace Kratos
 
             std::cout << "GMRES iterations = " << mIterationNumber << ",  ||Ax-b||/||b|| = " << mResidualNorm / mBNorm
                       << ",  solution time = " << difftime( t3, t2 ) << " s" << std::endl;
+            std::cout << "Measured peak memory = " << PeakMemoryBytes( LimitKind ) / GB << " GB ( predicted " << PeakGB << " GB )" << std::endl;
 
             MF.Clear();
 
             Solved = std::isfinite( mResidualNorm ) && ( mResidualNorm <= mTolerance * mBNorm );
+        }
+
+        // No solution at all ( not enough memory, or every factorization broke down ): stop with a failure status.
+        // A solution that did not reach the tolerance is written, and counted as not converged by FinishSolver.
+        if( !MemoryFailure.empty() || !std::isfinite( mResidualNorm ) )
+        {
+            time( &mcEnd );
+            std::cout << std::endl;
+            std::cout << "ERMES analysis stopped with an error." << std::endl;
+
+            if( !MemoryFailure.empty() )
+                std::cerr << "ERMES error: direct solver, " << MemoryFailure << ". Use Quasi_Minimal_Residual, "
+                             "Bi_Conjugate_Gradient or the External_solver ( e.g. PETSc + MUMPS ), or a coarser mesh." << std::endl;
+            else
+                std::cerr << "ERMES error: direct solver, " << ( ErrorMsg.empty() ? std::string( "no solution" ) : ErrorMsg ) << std::endl;
+
+            exit( EXIT_FAILURE );
         }
 
         for( int i=0; i<n; i++ ) x[ i ] = sol[ i ];

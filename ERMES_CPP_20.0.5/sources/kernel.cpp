@@ -1,4 +1,5 @@
 
+#include <new>
 #include "../includes/exception.h"
 #include "../includes/kernel.h"
 #include "../includes/process.h"
@@ -1631,6 +1632,35 @@ namespace Kratos
 	    {
 	        input.Read( this );
 	    }
+	    catch( std::bad_alloc& )
+	    {
+	        // The whole analysis ( assembly and solution ) runs inside input.Read
+	        std::string LimitKind;
+	        const double GB      = 1073741824.0;
+	        const double LimitGB = ComplexSolver::MemoryLimitBytes( LimitKind ) / GB;
+	        const double PeakGB  = ComplexSolver::PeakMemoryBytes( LimitKind ) / GB;
+
+	        std::cout << std::endl;
+	        std::cout << "!!!!!!!!!!!!!! Out of memory !!!!!!!!!!!!!!!" << std::endl;
+	        std::cout << std::endl;
+	        std::cout << "Peak memory used = " << PeakGB << " GB,  " << LimitKind << " = " << LimitGB << " GB" << std::endl;
+	        std::cout << "Please, use a coarser mesh, an iterative solver or a computer / job with more memory." << std::endl;
+	        std::cout << std::endl;
+	        std::cout << "ERMES analysis stopped with an error." << std::endl;
+	        std::cerr << "ERMES error: out of memory ( peak " << PeakGB << " GB, " << LimitKind << " " << LimitGB << " GB )" << std::endl;
+	        exit( EXIT_FAILURE );
+	    }
+	    catch( std::exception& e )
+	    {
+	        std::cout << std::endl;
+	        std::cout << "!!!!!!!!!!!!!! Error: " << e.what() << " !!!!!!!!!!!!!!!" << std::endl;
+	        std::cout << std::endl;
+	        std::cout << "Please, check the input files..." << std::endl;
+	        std::cout << std::endl;
+	        std::cout << "ERMES analysis stopped with an error." << std::endl;
+	        std::cerr << "ERMES error: " << e.what() << std::endl;
+	        exit( EXIT_FAILURE );
+	    }
 	    catch (...)
 	    {
 	        std::cout << std::endl;
@@ -1638,8 +1668,8 @@ namespace Kratos
 	        std::cout << std::endl;
 	        std::cout << "Please, check memory quotas or input files..." << std::endl;
 	        std::cout << std::endl;
-	        std::cout << "ERMES analysis finished.                     " << std::endl;
-	        std::cerr << "ERMES error: exception while reading input files" << std::endl;
+	        std::cout << "ERMES analysis stopped with an error." << std::endl;
+	        std::cerr << "ERMES error: unknown exception while reading input files or solving" << std::endl;
 	        exit( EXIT_FAILURE );
 	    }
     }

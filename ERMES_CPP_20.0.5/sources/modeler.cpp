@@ -111,7 +111,7 @@ namespace Kratos
          std::cout << std::endl;
          std::cout << CheckMsg << std::endl;
          std::cout << std::endl;
-         std::cout << "ERMES analysis finished." << std::endl;
+         std::cout << "ERMES analysis stopped with an error." << std::endl;
 
          // Also report on stderr and return a failure status, so batch systems (SLURM afterok, scripts) see the error
          std::cerr << "ERMES error: " << ErrorMsg << std::endl;
@@ -7589,6 +7589,14 @@ namespace Kratos
 			if( !ReadSolutionVector( x_vector ) )
 			{
 				Send_Error_Msg( "External solver did not write a complete solution ( Vector_Xo.bin )", "Please, check the external solver output above and its settings.", 1 );
+			}
+
+			// A complete solution with a failure status ( e.g. ERMESPETScSolver when the solver did not converge ):
+			// the results are written, and ERMES returns ERMES_EXIT_NOT_CONVERGED at the end
+			if( SolverStatus != 0 )
+			{
+				std::cout << "Warning: the external solver returned a failure status; its solution may not be converged." << std::endl << std::endl;
+				ComplexSolver::AddNotConverged();
 			}
 		}
 		else

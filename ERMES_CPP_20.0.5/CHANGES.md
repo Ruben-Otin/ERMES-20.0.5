@@ -73,6 +73,28 @@ Every modified spot carries a comment in the code explaining what changed and wh
   breakdown).
 - `main()`: usage message instead of an uncaught exception when no argument is given;
   any escaping exception ends with a message and a failure status (previously abort).
+- **( after 20.0.5 )** A linear solve that stops without reaching the tolerance ( "NO CONVERGENCE",
+  e.g. at the iteration limit ) returned exit status 0. ERMES still writes the results, but now
+  returns **2** ( `ERMES_EXIT_NOT_CONVERGED`, `complex_solver.h` ) and says so at the end of the
+  `.info` file and on stderr. Errors keep status 1. The same applies when the external solver
+  returns a failure status but writes a complete solution; `ERMESPETScSolver` now returns 2 when
+  the PETSc solver did not converge ( not compiled here: PETSc not installed ).
+- **( after 20.0.5 )** Direct solver: when the factorization does not fit in memory, or every
+  factorization breaks down, ERMES stopped with the misleading message "iterative solver
+  breakdown ( NaN / Inf )". It now stops with the real reason ( "not enough memory: predicted
+  peak X GB, job memory limit Y GB" ), and does not retry as LU after an out-of-memory LDL^T.
+- **( after 20.0.5 )** Memory check of the direct solver: the limit is now the smallest of the
+  physical memory, a Windows job object limit, the cgroup v2 limit and `ulimit -v`
+  ( `ComplexSolver::MemoryLimitBytes` ); the predicted peak adds the memory already in use and
+  the GMRES basis to the factors and work, and the measured peak is printed after the solve.
+  80 % of the physical memory may be used, as before; a hard limit ( job, cgroup, ulimit ) may be
+  filled.
+- **( after 20.0.5 )** `Kernel::Execute` caught every exception of the analysis as "External
+  Error ... check memory quotas or input files". Out of memory ( `std::bad_alloc` ) is now
+  reported as such, with the peak memory used and the limit, and other exceptions print their
+  message ( e.g. the line of a parse error, or the data file that could not be opened ).
+- **( after 20.0.5 )** Error exits print "ERMES analysis stopped with an error." instead of
+  "ERMES analysis finished.".
 
 ### Portability / undefined behaviour
 - `includes/compare_pdof.h`: comparator made `const` — required since C++17; the old code
