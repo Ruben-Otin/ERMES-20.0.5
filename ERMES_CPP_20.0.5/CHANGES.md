@@ -256,6 +256,8 @@ Every modified spot carries a comment in the code explaining what changed and wh
 - GiD: new `Power_balance` option in the frequency-domain results ( `ERMES.prb` ), which adds the call
   after the solve in `18-Solve_and_Print.bas`, also in sweep mode. Off by default.
 - Manual: chapter 3 ( frequency-domain results ) and chapter 4 ( section "Power balance file" ).
+- Not checked in GiD: the generated `.dat` with the option on and off, and a model saved with the previous
+  problemtype.
 
 ## 8. Not changed (recommendations)
 - The per-element-order code duplication (5 copies of each boundary/volume element) is
