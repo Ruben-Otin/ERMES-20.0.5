@@ -506,6 +506,5 @@ int main(int argc, char **argv)
   PetscCall(VecDestroy(&b));
   PetscCall(MatDestroy(&A));
   PetscCall(PetscFinalize());
-  /* Exit status 2 if the solver did not converge: ERMES then writes the results and also returns 2 */
-  return (reason < 0) ? 2 : 0;
+  return 0;
 }

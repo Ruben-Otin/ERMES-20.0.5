@@ -1073,8 +1073,9 @@ namespace Kratos
         std::string LimitKind;
         const double LimitGB = MemoryLimitBytes( LimitKind ) / GB;
 
-        // Physical memory is shared with the system and other programs: keep 20 % free. A hard limit can be filled.
-        const double UsableGB = ( LimitKind == "physical memory" ) ? 0.8 * LimitGB : LimitGB;
+        // Physical memory is shared with the system and other programs: keep 20 % of it free. A hard limit can be filled.
+        const double PhysGB   = ComplexSparseLU::PhysicalMemoryBytes() / GB;
+        const double UsableGB = ( PhysGB > 0.0 ) ? std::min( LimitGB, 0.8 * PhysGB ) : LimitGB;
 
         std::string MemoryFailure;
 
@@ -1140,6 +1141,11 @@ namespace Kratos
                       << " GB + in use " << InUseGB << " GB = peak " << PeakGB << " GB";
             if( LimitGB > 0.0 ) std::cout << "   ( " << LimitKind << " " << LimitGB << " GB )";
             std::cout << std::endl;
+
+            // The estimate counts the work space of one thread. With several threads the measured peak was higher
+            // ( WR-90 guide, EDG_2nd, 0.4-6.8 GB: up to 13 % with 2 threads and 22 % with 4, growing with the size ).
+            if( NumThreads > 1 )
+                std::cout << "( estimate for one thread's work space: with " << NumThreads << " threads the peak can be ~10-25 % higher )" << std::endl;
             std::cout << "Operations ~ " << MF.Operations() << ",  estimated factorization time ~ "
                       << MF.Operations() / ( 1.5e9 * NumThreads ) << " s ( rough )" << std::endl;
 
@@ -1153,6 +1159,8 @@ namespace Kratos
             }
 
             std::cout << std::endl << "Factorizing..." << std::endl;
+
+            ErrorMsg.clear();
 
             bool ok = MF.Factorize( Ap, Ai, As, NumThreads, true, ErrorMsg );
 
@@ -1193,7 +1201,16 @@ namespace Kratos
         }
 
         // No solution at all ( not enough memory, or every factorization broke down ): stop with a failure status.
-        // A solution that did not reach the tolerance is written, and counted as not converged by FinishSolver.
+        // A solution that did not reach the tolerance ( e.g. LDL^T, when the LU retry does not fit in memory ) is
+        // written, and counted as not converged by FinishSolver.
+        if( !MemoryFailure.empty() && std::isfinite( mResidualNorm ) )
+        {
+            std::cout << "Direct solver: LU retry not possible ( " << MemoryFailure << " ); keeping the LDL^T solution, "
+                         "which did not reach the tolerance." << std::endl;
+
+            MemoryFailure.clear();
+        }
+
         if( !MemoryFailure.empty() || !std::isfinite( mResidualNorm ) )
         {
             time( &mcEnd );

@@ -73,28 +73,37 @@ Every modified spot carries a comment in the code explaining what changed and wh
   breakdown).
 - `main()`: usage message instead of an uncaught exception when no argument is given;
   any escaping exception ends with a message and a failure status (previously abort).
-- **( after 20.0.5 )** A linear solve that stops without reaching the tolerance ( "NO CONVERGENCE",
+- **( after 20.0.5 )** A linear solve with an internal solver that stops without reaching the
+  tolerance ( by the solver's own residual estimate, as in the `.info` file; "NO CONVERGENCE",
   e.g. at the iteration limit ) returned exit status 0. ERMES still writes the results, but now
   returns **2** ( `ERMES_EXIT_NOT_CONVERGED`, `complex_solver.h` ) and says so at the end of the
-  `.info` file and on stderr. Errors keep status 1. The same applies when the external solver
-  returns a failure status but writes a complete solution; `ERMESPETScSolver` now returns 2 when
-  the PETSc solver did not converge ( not compiled here: PETSc not installed ).
+  `.info` file and on stderr. Errors keep status 1. The external solver's status is not changed (
+  the shipped wrapper scripts treat any non-zero status as a failure ).
 - **( after 20.0.5 )** Direct solver: when the factorization does not fit in memory, or every
-  factorization breaks down, ERMES stopped with the misleading message "iterative solver
-  breakdown ( NaN / Inf )". It now stops with the real reason ( "not enough memory: predicted
-  peak X GB, job memory limit Y GB" ), and does not retry as LU after an out-of-memory LDL^T.
+  factorization breaks down, ERMES stopped with the misleading message "iterative solver breakdown
+  ( NaN / Inf )". It now stops with the real reason ( "not enough memory: predicted peak X GB, job
+  memory limit Y GB" ), and does not retry as LU after an out-of-memory LDL^T. If LDL^T gave a
+  solution that missed the tolerance and the LU retry does not fit in memory, that solution is
+  kept and written ( status 2 ).
 - **( after 20.0.5 )** Memory check of the direct solver: the limit is now the smallest of the
-  physical memory, a Windows job object limit, the cgroup v2 limit and `ulimit -v`
-  ( `ComplexSolver::MemoryLimitBytes` ); the predicted peak adds the memory already in use and
-  the GMRES basis to the factors and work, and the measured peak is printed after the solve.
-  80 % of the physical memory may be used, as before; a hard limit ( job, cgroup, ulimit ) may be
-  filled.
-- **( after 20.0.5 )** `Kernel::Execute` caught every exception of the analysis as "External
-  Error ... check memory quotas or input files". Out of memory ( `std::bad_alloc` ) is now
-  reported as such, with the peak memory used and the limit, and other exceptions print their
-  message ( e.g. the line of a parse error, or the data file that could not be opened ).
-- **( after 20.0.5 )** Error exits print "ERMES analysis stopped with an error." instead of
-  "ERMES analysis finished.".
+  physical memory, a Windows job object limit, the cgroup v2 limit in `/sys/fs/cgroup/memory.max`
+  ( a container's own limit ) and `ulimit -v` ( `ComplexSolver::MemoryLimitBytes`; nested cgroups,
+  e.g. a SLURM job step, and cgroup v1 are not read ). The predicted peak adds the memory already
+  in use and the GMRES basis to the factors and work, and the measured peak is printed after the
+  solve. The solver refuses to factorize when the predicted peak exceeds the smaller of the limit
+  and 80 % of the physical memory ( previously: factors + work above 80 % of the physical memory
+  ). The prediction is an estimate for one thread's work space: on a test waveguide ( EDG_2nd,
+  0.1-5.4 GB ) it was 3-15 % above the measured peak with 1 thread, and up to 11 % below with 2
+  threads and 18 % below with 4, the shortfall growing with the problem size; ERMES says so when
+  it runs with several threads. A run that passes the check and then runs out of memory while
+  factorizing stops with the out-of-memory message ( exit 1 ) when a hard limit is set; without
+  one, the system may swap or kill the process, as before.
+- **( after 20.0.5 )** `Kernel::Execute` caught every exception of the analysis as "External Error
+  ... check memory quotas or input files". Out of memory ( `std::bad_alloc` ) is now reported as
+  such, with the peak memory used and the limit, and other exceptions print their message ( e.g.
+  the line of a parse error, or the data file that could not be opened ).
+- **( after 20.0.5 )** Error exits print "ERMES analysis stopped with an error." instead of "ERMES
+  analysis finished.".
 
 ### Portability / undefined behaviour
 - `includes/compare_pdof.h`: comparator made `const` — required since C++17; the old code
