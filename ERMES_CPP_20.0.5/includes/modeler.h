@@ -56,6 +56,9 @@ namespace Kratos
         Modeler( Model::Pointer pModel ) : mpModel( pModel )
         {
             mNonSmooth_Surf_Counter = 0;
+
+            mPowerBalanceOn   = false;
+            mPwr_File_Started = false;
         }
     
         //******************************************************************************************************************
@@ -290,6 +293,12 @@ namespace Kratos
         void Assemble_Imported_Current_OnNodes( Vector< Vector< std::complex<double> > >& Import_cJ_Nodal );
 
         void Export_Electrostatic_J_Element_GP( int* NodesId, unsigned int PropertiesId  );
+
+	    bool Ini_Power_Balance();
+        void End_Power_Balance();
+
+        void Add_Element_Power( Vector<Node::Pointer>& pNodes, Matrix< std::complex<double> >& EleStiffMatrix,
+                                Vector< std::complex<double> >& EleResVector, unsigned int PropertiesId, char EleType );
 
 	    void Ini_E_Derivation();
         void End_E_Derivation();
@@ -586,6 +595,19 @@ namespace Kratos
 	    unsigned int mItSolverNumThreads;
 
         double mProblemFrequency;
+
+        // Power balance: absorbed power per volume, net power in per boundary, boundaries carrying a source
+        std::map<unsigned int, double> mPwr_Abs_Vol;
+        std::map<unsigned int, double> mPwr_In_Srf ;
+        std::map<unsigned int, bool  > mPwr_Src_Srf;
+
+        double mPwr_In_JSrc;
+
+        unsigned int mPwr_Skipped;
+
+        bool mPowerBalanceOn;
+        bool mPwr_File_Started;
+
         double mGeoTolerance    ;
         double mLL2P_hk_factor  ;
 

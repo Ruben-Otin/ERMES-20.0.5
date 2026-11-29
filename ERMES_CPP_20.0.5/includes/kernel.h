@@ -224,6 +224,7 @@ namespace Kratos
         void GeneratePlasmaFarFieldElement( int* NodesId, unsigned int PropertiesId ); 
 
         void Calculate_E();
+        void Calculate_Power_Balance();
         void Calculate_H();
         void Calculate_B();
         void Calculate_J();

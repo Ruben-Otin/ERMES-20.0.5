@@ -2475,6 +2475,18 @@ namespace Kratos
             
         pElement->GetResidualVector_Dirichlet( mFix_FullWv_Voltage, EleStiffMatrix, EleResVector );
 
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, PropertiesId, 'V' );
+
+            EleIdsVector  .FreeData();
+            EleResVector  .FreeData();
+            EleStiffMatrix.FreeData();
+
+            return;
+        }
+
         // Apply boundary conditions to stiffness matrix
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleStiffMatrix );
 
@@ -2543,6 +2555,18 @@ namespace Kratos
             
         pElement->GetResidualVector_Dirichlet( mFix_FullWv_Voltage, EleStiffMatrix, EleResVector );
 
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, PropertiesId, 'V' );
+
+            EleIdsVector  .FreeData();
+            EleResVector  .FreeData();
+            EleStiffMatrix.FreeData();
+
+            return;
+        }
+
         // Apply boundary conditions to stiffness matrix
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleStiffMatrix );
 
@@ -2599,6 +2623,19 @@ namespace Kratos
         Vector< std::complex<double> > EleResVector; 
 
         pElement->GetResidualVector( EleResVector );
+
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Matrix< std::complex<double> > EleStiffMatrix;
+
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, PropertiesId, 'J' );
+
+            EleIdsVector.FreeData();
+            EleResVector.FreeData();
+
+            return;
+        }
 
         // Apply boundary conditions to force vector
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleResVector );
@@ -2731,6 +2768,19 @@ namespace Kratos
 
         pElement->GetStiffnessMatrix( EleStiffMatrix );
 
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Vector< std::complex<double> > EleResVector;
+
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, PropertiesId, 'S' );
+
+            EleIdsVector  .FreeData();
+            EleStiffMatrix.FreeData();
+
+            return;
+        }
+
         // Apply boundary conditions
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleStiffMatrix );
 
@@ -2783,6 +2833,19 @@ namespace Kratos
         Matrix< std::complex<double> > EleStiffMatrix;
 
         pElement->GetStiffnessMatrix( EleStiffMatrix );
+
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Vector< std::complex<double> > EleResVector;
+
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, 0, 'S' );
+
+            EleIdsVector  .FreeData();
+            EleStiffMatrix.FreeData();
+
+            return;
+        }
 
         // Apply boundary conditions
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleStiffMatrix );
@@ -2848,6 +2911,18 @@ namespace Kratos
 
         // Calculate residual vector for plane waves and Gaussian beams
         pElement->GetResidualVector_Flux( mPlaneWavesParameters, EleResVector );
+
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, PropertiesId, 'S' );
+
+            EleIdsVector  .FreeData();
+            EleResVector  .FreeData();
+            EleStiffMatrix.FreeData();
+
+            return;
+        }
 
         // Apply boundary conditions to stiffness matrix
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleStiffMatrix );
@@ -2965,6 +3040,18 @@ namespace Kratos
 
         pElement->GetResidualVector( EleResVector );
 
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, PropertiesId, 'S' );
+
+            EleIdsVector  .FreeData();
+            EleResVector  .FreeData();
+            EleStiffMatrix.FreeData();
+
+            return;
+        }
+
         // Apply boundary conditions to matrix and force vector
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleStiffMatrix );
 
@@ -3032,6 +3119,18 @@ namespace Kratos
 		Vector< std::complex<double> > EleResVector  ;
 
         pElement->GetResidualVector( EleResVector );
+
+        // Power balance pass: add the element's complex power instead of assembling
+        if( mPowerBalanceOn )
+        {
+            Add_Element_Power( pNodes, EleStiffMatrix, EleResVector, PropertiesId, 'S' );
+
+            EleIdsVector  .FreeData();
+            EleResVector  .FreeData();
+            EleStiffMatrix.FreeData();
+
+            return;
+        }
 
         // Apply boundary conditions to matrix and force vector
         Apply_Element_Boundary_Conditions( HONodesId, EleIdsVector, EleStiffMatrix );
@@ -8561,6 +8660,238 @@ namespace Kratos
                                                                  E_per_real[2]*E_per_real[2] + E_per_imag[2]*E_per_imag[2] );
         }
     }
+
+	//**********************************************************************************************************************
+	//* - Power balance. Starts a second pass over the volume, source and boundary elements that, instead of assembling,
+	//*   adds each element's complex power x^H ( A x - b ) / ( 2 w ), using the solved fields x and the element matrices.
+	//*   Convention exp( -jwt ):
+	//*     - volume element:             absorbed power   = - Im[ x^H A x ] / ( 2 w )
+	//*     - boundary element (GRC, far
+	//*       field, rect. or coax. port): net power in     = + Im[ x^H ( A x - b ) ] / ( 2 w )
+	//*     - J source element:           power delivered  = - Im[ x^H b ] / ( 2 w )
+	//**********************************************************************************************************************
+	bool Modeler::Ini_Power_Balance()
+	{
+        mPwr_Abs_Vol.clear();
+        mPwr_In_Srf .clear();
+        mPwr_Src_Srf.clear();
+
+        mPwr_In_JSrc = 0.0;
+        mPwr_Skipped = 0;
+
+        if( mElectrostaticMode || mComplxFreqMode || mPotentials )
+        {
+            std::cout << "Power balance: not available in electrostatic mode, complex frequency mode or with potentials. Skipped." << std::endl;
+
+            mPowerBalanceOn = false;
+
+            return false;
+        }
+
+        if( mImportRobinBCs || mImportCurrents || mImportEleMatrx )
+        {
+            std::cout << "Power balance: WARNING, imported elements are not included." << std::endl;
+        }
+
+        if( ( mPBC_NodeNodePairs_Front.size() > 0 ) || ( mPBC_NodeNodePairs_Right.size() > 0 ) )
+        {
+            std::cout << "Power balance: WARNING, periodic boundaries with a phase shift may not close the balance." << std::endl;
+        }
+
+        bool stabilized = ( ( mElementOrder ==  0 ) && ( mLL2P_hk_factor !=  0.0 ) ) ||
+                          ( ( mElementOrder ==  1 ) && ( mRMED_stabilize == true ) ) ||
+                          ( ( mElementOrder ==  2 ) && ( mRMED_stabilize == true ) ) ||
+                          ( ( mElementOrder == 11 ) && ( mEDGE_stabilize == true ) ) ||
+                          ( ( mElementOrder == 12 ) && ( mEDGE_stabilize == true ) );
+
+        if( stabilized )
+        {
+            std::cout << "Power balance: WARNING, stabilization terms are included in the element matrices." << std::endl;
+        }
+
+        mPowerBalanceOn = true;
+
+        return true;
+	}
+
+	//**********************************************************************************************************************
+	//* - Power balance. Adds the complex power of one element ( EleType: 'V' volume, 'S' boundary, 'J' current source ).
+	//*   The element dofs are ordered as in GetEquationIdVector: dof i + k * numNodes is component k of node i.
+	//**********************************************************************************************************************
+	void Modeler::Add_Element_Power( Vector<Node::Pointer>& pNodes, Matrix< std::complex<double> >& EleStiffMatrix,
+	                                 Vector< std::complex<double> >& EleResVector, unsigned int PropertiesId, char EleType )
+	{
+        int numNodes = pNodes.size();
+        int numDofs  = 3 * numNodes;
+
+        // Element solution vector
+        Vector< std::complex<double> > x( numDofs );
+
+        for( int i=0; i<numNodes; i++ )
+        {
+            x[ i              ] = (*mpModel)( cEx, *pNodes[ i ] );
+            x[ i +   numNodes ] = (*mpModel)( cEy, *pNodes[ i ] );
+            x[ i + 2*numNodes ] = (*mpModel)( cEz, *pNodes[ i ] );
+        }
+
+        bool hasMatrix = ( int( EleStiffMatrix.RowsNumber() ) == numDofs ) && ( int( EleStiffMatrix.ColumnsNumber() ) >= numDofs );
+        bool hasVector = ( int( EleResVector.size() ) >= numDofs );
+
+        if( ( EleType != 'J' ) && !hasMatrix )
+        {
+            mPwr_Skipped++;
+            return;
+        }
+
+        // xAx = x^H A x and xb = x^H b
+        std::complex<double> xAx( 0.0, 0.0 );
+        std::complex<double> xb ( 0.0, 0.0 );
+
+        bool hasSource = false;
+
+        for( int i=0; i<numDofs; i++ )
+        {
+            if( hasMatrix )
+            {
+                std::complex<double> Ax_i( 0.0, 0.0 );
+
+                for( int j=0; j<numDofs; j++ ) Ax_i += EleStiffMatrix[ i ][ j ] * x[ j ];
+
+                xAx += std::conj( x[ i ] ) * Ax_i;
+            }
+
+            if( hasVector )
+            {
+                xb += std::conj( x[ i ] ) * EleResVector[ i ];
+
+                if( std::abs( EleResVector[ i ] ) > 0.0 ) hasSource = true;
+            }
+        }
+
+        double w2 = 2.0 * mProblemFrequency;
+
+        if( EleType == 'V' )
+        {
+            mPwr_Abs_Vol[ PropertiesId ] += - std::imag( xAx ) / w2;
+        }
+        else if( EleType == 'S' )
+        {
+            mPwr_In_Srf[ PropertiesId ] += std::imag( xAx - xb ) / w2;
+
+            if( hasSource ) mPwr_Src_Srf[ PropertiesId ] = true;
+            else if( mPwr_Src_Srf.find( PropertiesId ) == mPwr_Src_Srf.end() ) mPwr_Src_Srf[ PropertiesId ] = false;
+        }
+        else if( EleType == 'J' )
+        {
+            mPwr_In_JSrc += - std::imag( xb ) / w2;
+        }
+	}
+
+	//**********************************************************************************************************************
+	//* - Power balance. Ends the pass, prints the balance and appends it to Integrals/Power_Balance.dat.
+	//*     P_in   = net power in ( incident minus reflected ) through boundaries carrying a source ( excitation )
+	//*              + power delivered by J sources
+	//*     P_out  = net power out through boundaries without a source
+	//*     P_abs  = power absorbed in the volumes
+	//*     P_res  = P_in - P_out - P_abs
+	//**********************************************************************************************************************
+	void Modeler::End_Power_Balance()
+	{
+        if( !mPowerBalanceOn ) return;
+
+        mPowerBalanceOn = false;
+
+        double P_in  = mPwr_In_JSrc;
+        double P_out = 0.0;
+        double P_abs = 0.0;
+
+        std::map<unsigned int, double>::iterator it;
+
+        for( it = mPwr_In_Srf.begin(); it != mPwr_In_Srf.end(); it++ )
+        {
+            if( mPwr_Src_Srf[ it->first ] ) P_in  += it->second;
+            else                            P_out -= it->second;
+        }
+
+        for( it = mPwr_Abs_Vol.begin(); it != mPwr_Abs_Vol.end(); it++ ) P_abs += it->second;
+
+        double P_res = P_in - P_out - P_abs;
+
+        double pi = 3.141592653589793;
+        double vf = mProblemFrequency / ( 2 * pi );
+
+        double rel = ( std::abs( P_in ) > 0.0 ) ? P_res / P_in : 0.0;
+
+        // Print on screen
+        std::cout << "------------------------------------------------------------" << std::endl;
+
+        std::cout << "Power balance ( W ), frequency: " << vf << " Hz" << std::endl << std::endl;
+
+        std::ios::fmtflags flags = std::cout.flags();
+        std::streamsize    prec  = std::cout.precision();
+
+        std::cout << std::scientific << std::setprecision( 6 ) << std::showpos;
+
+        for( it = mPwr_In_Srf.begin(); it != mPwr_In_Srf.end(); it++ )
+        {
+            if( mPwr_Src_Srf[ it->first ] ) std::cout << "Boundary[" << std::noshowpos << it->first << std::showpos << "] ( source ), net power in = " <<  it->second << std::endl;
+            else                            std::cout << "Boundary[" << std::noshowpos << it->first << std::showpos << "],            power out    = " << -it->second << std::endl;
+        }
+
+        if( mPwr_In_JSrc != 0.0 ) std::cout << "J sources,              power in     = " << mPwr_In_JSrc << std::endl;
+
+        for( it = mPwr_Abs_Vol.begin(); it != mPwr_Abs_Vol.end(); it++ )
+        {
+            std::cout << "Volume[" << std::noshowpos << it->first << std::showpos << "],              power absorbed = " << it->second << std::endl;
+        }
+
+        if( mPwr_Skipped > 0 ) std::cout << "WARNING, " << std::noshowpos << mPwr_Skipped << " elements with a matrix of unexpected size skipped." << std::endl;
+
+        std::cout << std::endl << std::noshowpos;
+
+        std::cout << "Power balance: P_in = " << P_in << "  P_out = " << P_out << "  P_abs = " << P_abs
+                  << "  P_in-P_out-P_abs = " << std::showpos << P_res << " ( " << std::setprecision( 3 ) << rel << " of P_in )" << std::endl;
+
+        std::cout.flags( flags );
+        std::cout.precision( prec );
+
+        std::cout << "------------------------------------------------------------" << std::endl;
+
+        // Write on file ( one line per frequency )
+        Create_Directory( "Integrals/" );
+
+        String filename;
+
+        filename << "Integrals/Power_Balance.dat";
+
+        // A new file at the first frequency of the run, appended at the next ones
+        bool isNewFile = !mPwr_File_Started;
+
+        mPwr_File_Started = true;
+
+        std::fstream save_Pb( filename, isNewFile ? std::ios::out : ( std::ios::out | std::ios::app ) );
+
+        if( isNewFile )
+        {
+            save_Pb << "# Graf: " << "\"" << "Power-Balance" << "\""                          << std::endl;
+            save_Pb << "#"                                                                     << std::endl;
+            save_Pb << "# Freq(Hz)   P_in(W)   P_out(W)   P_abs(W)   P_in-P_out-P_abs(W)"     << std::endl;
+            save_Pb << "# P_in: net power in ( incident minus reflected ) through the source boundaries, plus J sources" << std::endl;
+            save_Pb << "#"                                                                     << std::endl;
+        }
+
+        save_Pb.setf( std::ios::scientific, std::ios::floatfield );
+
+        save_Pb << std::setprecision( 9 );
+
+        save_Pb << std::noshowpos << vf    << "    "
+                << std::showpos   << P_in  << "    "
+                << std::showpos   << P_out << "    "
+                << std::showpos   << P_abs << "    "
+                << std::showpos   << P_res << std::endl;
+
+        save_Pb.close();
+	}
 
 	//**********************************************************************************************************************
 	//* - Extracts all the plasma parameters at every node.

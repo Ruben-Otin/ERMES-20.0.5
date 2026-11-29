@@ -220,6 +220,8 @@ namespace Kratos
         else if( ProblemType == "Calculate_B" ) Calculate_B();
         else if( ProblemType == "Calculate_J" ) Calculate_J();
 
+        else if( ProblemType == "Calculate_Power_Balance" ) Calculate_Power_Balance();
+
         else if( ProblemType == "Calculate_Static_E" ) Calculate_Static_E();
         
         else if( ProblemType == "Show_Joule_Heating"   ) Show_Joule_Heating  ();
@@ -242,6 +244,21 @@ namespace Kratos
         else if( ProblemType == "Show_Eperpendicular_t" ) Show_E_Perpendicular_t();
  
 	    else mpModeler->Set_Problem_Type( ProblemType );
+    }
+
+    //*********************************************************************************************
+    // -  Calculates the power balance: power in, out and absorbed ( see Modeler::Ini_Power_Balance )
+    //*********************************************************************************************
+    void Kernel::Calculate_Power_Balance()
+    {
+        if( mpModeler->Ini_Power_Balance() )
+        {
+            Read_Volume_Elements_File ( mBuild );
+            Read_Source_Elements_File ( mBuild );
+            Read_RobinBC_Elements_File( mBuild );
+
+            mpModeler->End_Power_Balance();
+        }
     }
 
     //*********************************************************************************************
