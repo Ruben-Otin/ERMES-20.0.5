@@ -1171,6 +1171,8 @@ The \textit{Frequency domain} tab is used to select the complex results and thei
 	\item \textbf{Joule heating}: $\left\langle\,Q\,\right\rangle =\frac{1}{2}\,\left(\sigma^{'} + \omega\epsilon^{''}\right)\,\left|\,\mathbf{E}_{c}\,\right|^{2}$.
 	\quad
 	\item \textbf{Lorentz force}: $\left\langle\,\mathbf{f}\,\right\rangle = \frac{1}{2}\, Real\left[\,\mathbf{J}_{c}\times\mathbf{\bar{B}}_{c}\,\right]$.
+	\quad
+	\item \textbf{Power balance}: the power entering through the source boundaries, the power leaving through the other absorbing boundaries and the power absorbed in the volumes, with the residual of the balance, at each frequency. They are saved in \path{Power_Balance.dat}, in the folder \path{\Integrals} (see Section \ref{ssPowerBalanceFile}). Unlike the other results in this list, the power balance is also calculated in \emph{Sweep frequency mode}. It is not available in electrostatic mode, in complex frequency mode or with the potential formulations.
 \end{itemize}
 
 \subsubsection{Time domain results - Figure \ref{Win-Results-2}}

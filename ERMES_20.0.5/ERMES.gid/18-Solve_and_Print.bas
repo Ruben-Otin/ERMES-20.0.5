@@ -78,6 +78,11 @@ LinearSolver *GenData(Preconditioner) = *GenData(Solver)(*maxit,*stepit,*toler);
 
 // Solve complex problem
 ElectromagneticStrategy.Solve(Electromagnetic_Group);
+*if(strcmp(GenData(Power_balance),"1")==0)
+
+// Power balance
+ProblemType = Calculate_Power_Balance;
+*endif
 
 // Calculate fields
 ProblemType = Calculate_E;

@@ -246,6 +246,17 @@ Every modified spot carries a comment in the code explaining what changed and wh
 - `README.txt`, `unix/README.txt`, `windows/README.txt` completed; new
   `linear_solvers/README.txt` (storages, solvers, how to choose, limits).
 
+## 7a. New: power balance per frequency (`sources/kernel.cpp`, `sources/modeler.cpp`)
+- `ProblemType = Calculate_Power_Balance;` after the solve computes, from the element matrices and the
+  solution, the net power in through the source boundaries and J sources, the power out through the
+  other absorbing boundaries, the power absorbed in each volume, and the residual. It prints each
+  boundary and volume and writes one line per frequency to `Integrals/Power_Balance.dat`.
+- Skipped in electrostatic mode, complex frequency mode and with potentials; warns for imported
+  elements, phase-shifted periodic boundaries and stabilized formulations.
+- GiD: new `Power_balance` option in the frequency-domain results ( `ERMES.prb` ), which adds the call
+  after the solve in `18-Solve_and_Print.bas`, also in sweep mode. Off by default.
+- Manual: chapter 3 ( frequency-domain results ) and chapter 4 ( section "Power balance file" ).
+
 ## 8. Not changed (recommendations)
 - The per-element-order code duplication (5 copies of each boundary/volume element) is
   the main maintainability issue; merging it needs regression cases to validate.
