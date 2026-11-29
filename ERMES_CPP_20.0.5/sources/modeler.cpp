@@ -4510,13 +4510,13 @@ namespace Kratos
 
                 if( k == 0 ) { xMin = xMax = BackX[k]; yMin = yMax = BackY[k]; }
 
-                xMin = std::min( xMin, BackX[k] ); xMax = std::max( xMax, BackX[k] );
-                yMin = std::min( yMin, BackY[k] ); yMax = std::max( yMax, BackY[k] );
+                xMin = (std::min)( xMin, BackX[k] ); xMax = (std::max)( xMax, BackX[k] );
+                yMin = (std::min)( yMin, BackY[k] ); yMax = (std::max)( yMax, BackY[k] );
             }
 
             // About one Back node per cell on a face about as wide as it is long ( A on a face of aspect ratio A )
-            const int    nSide = std::max( 1, (int) std::ceil( std::sqrt( (double) nBack ) ) );
-            const double span  = std::max( xMax - xMin, yMax - yMin );
+            const int    nSide = (std::max)( 1, (int) std::ceil( std::sqrt( (double) nBack ) ) );
+            const double span  = (std::max)( xMax - xMin, yMax - yMin );
             const double hCell = ( span > 0.0 ) ? span / nSide : 1.0;
             const int    nCx   = (int) std::floor( ( xMax - xMin ) / hCell ) + 1;
             const int    nCy   = (int) std::floor( ( yMax - yMin ) / hCell ) + 1;
@@ -4545,7 +4545,7 @@ namespace Kratos
                 Cells[ (size_t) cellY( BackY[k] ) * nCx + cellX( BackX[k] ) ].push_back( k );
             }
 
-            const int maxRing = std::max( nCx, nCy );
+            const int maxRing = (std::max)( nCx, nCy );
 
             for( std::list<int>::iterator lit = FrontNodesList.begin(); lit != FrontNodesList.end(); ++lit )
             {
@@ -4577,7 +4577,7 @@ namespace Kratos
                         if( iy < 0 || iy >= nCy ) continue;
 
                         // Interior rows of the ring: only its two side cells
-                        const int step = ( iy == cy - r || iy == cy + r ) ? 1 : std::max( 1, 2 * r );
+                        const int step = ( iy == cy - r || iy == cy + r ) ? 1 : (std::max)( 1, 2 * r );
 
                         for( int ix = cx - r; ix <= cx + r; ix += step )
                         {
