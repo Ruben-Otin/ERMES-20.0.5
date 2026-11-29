@@ -269,7 +269,7 @@ Every modified spot carries a comment in the code explaining what changed and wh
   the reflection of a wave leaving along the mirror direction, or back along the beam, is zero for both
   TE and TM. In a vacuum-box test, on the beam axis at 10-30 deg, |r| <= 3.3e-4 with second-order edge
   elements at h = lambda/10 ( mesh limited ); with first-order edge elements it is 0.6 % ( TM, 20 deg ) at lambda/10 and
-  falls as about h^2.
+  falls as about h^2; TE is 1.4 % there and levels off near 0.6 % unless the mesh is refined across the box.
 - Values 0 to 3 run exactly the code they ran before ( identical results files on test cases ).
 - Edge-element formulations only ( EDG_1st, EDG_2nd ). With nodal formulations value 4 runs as value 3
   and ERMES prints a warning. Faces more than 60 deg from the beam direction ( |k.n| < 0.5 ) keep the
