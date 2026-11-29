@@ -266,7 +266,7 @@ VALUE: 0
 HELP: Time averaged Lorentz force: < F > = 0.5 * Real( J x conj( B ) ).
 QUESTION: Power_balance#CB#(0,1)
 VALUE: 0
-HELP: Power balance at each frequency, written to Integrals/Power_Balance.dat:\n- P_in: net power in ( incident minus reflected ) through the source boundaries, plus J sources.\n- P_out: power leaving through the other Robin boundaries, impedance-wall losses included.\n- P_abs: power absorbed in the volumes ( conductors, lossy dielectrics, cold plasma ).\n- P_in-P_out-P_abs: the residual, which should be small compared with P_in.\nNot available in electrostatic mode, complex frequency mode or with potentials.
+HELP: Power balance at each frequency, written to Integrals/Power_Balance.dat:\n- P_in: net power in ( incident minus reflected ) through the source boundaries, plus J sources.\n- P_out: power leaving through the other absorbing, far-field and port boundaries, impedance-wall losses included.\n- P_abs: power absorbed in the volumes ( conductors meshed as volumes, lossy dielectrics, cold plasma ).\n- P_in-P_out-P_abs: the residual, which should be small compared with P_in.\nNot available in electrostatic mode, complex frequency mode or with potentials.
 
 TITLE: Time_domain
 
