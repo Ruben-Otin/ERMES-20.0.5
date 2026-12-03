@@ -1,0 +1,44 @@
+// Complex solver
+LinearSolver Diagonal = Direct_solver(1000000,250,0.000001000000000000);
+
+// Solve complex problem
+ElectromagneticStrategy.Solve(Electromagnetic_Group);
+
+// Calculate fields
+ProblemType = Calculate_E;
+ProblemType = Calculate_H;
+ProblemType = Calculate_B;
+ProblemType = Calculate_J;
+
+// Read projection elements
+ProblemType = Read_Projector_Elements;
+
+// Print field projections
+ProblemType = Print_Field_Projections;
+
+// Print mesh
+ProblemType = Print_High_Order_Mesh;
+
+// Print E
+Print(IMAG_E);
+Print(REAL_E);
+Calculate(MOD_E);
+Print(MOD_E);
+
+// Print H
+Print(IMAG_H);
+Print(REAL_H);
+Calculate(MOD_H);
+Print(MOD_H);
+
+// Print J
+Print(IMAG_J);
+Print(REAL_J);
+Calculate(MOD_J);
+Print(MOD_J);
+
+// Print B
+Print(IMAG_B);
+Print(REAL_B);
+Calculate(MOD_B);
+Print(MOD_B);

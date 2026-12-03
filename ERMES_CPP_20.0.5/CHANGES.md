@@ -35,6 +35,16 @@ Every modified spot carries a comment in the code explaining what changed and wh
   already used Gauss points ), far field ( no source ), J sources and imported fluxes ( data
   given at the nodes, interpolated identically in nodal and edge elements ).
 
+### Scattering parameters (`ERMES/RWPortTE10_*_FullWave.cpp`, `ERMES/CoaxialPortTEM_*_FullWave.cpp`) ( after 20.0.5 )
+- **[results change]** `GetProjection` and `GetNormalization` summed the Gauss weights of the unit
+  triangle without the factor `2 * mArea`, so every triangle of a port counted equally, whatever its
+  area. S_ii and S_ji are now the ratios of surface integrals given in the manual. Only the
+  S-parameters change. They are unchanged if the computed port field is purely the mode or all the
+  triangles of the port have the same area; in an empty lossless guide the change comes only from
+  the discretisation error of the field. The largest changes of S in our tests are 4e-3 for edge
+  elements ( EDG_1st ) and 8e-3 for nodal ones ( RME_1st, coaxial, on a very coarse mesh ).
+  Test: `tests/te10_port_area`.
+
 ### Cold plasma (`ERMES/ColdPlasma.cpp/.h`)
 - **[results change]** Hermitian storage (`Herm-Full`, `Herm-Symm`) with active damping
   produced a wrong matrix (the lower triangle is rebuilt as the conjugate, which is only
