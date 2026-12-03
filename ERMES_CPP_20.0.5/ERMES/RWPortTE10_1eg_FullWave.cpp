@@ -713,6 +713,9 @@ namespace Kratos
 			TE10Project += W[ gp ] * sin( kc * Xt ) * cFb[ gp ];  
         }
 
+		// Jacobian of the triangle ( the Gauss weights are those of the unit triangle )
+		TE10Project *= 2.0 * mArea;
+
 		return TE10Project;
 	}
 
@@ -759,6 +762,9 @@ namespace Kratos
 
 		Normalization *= cN10;
 		
+		// Jacobian of the triangle ( the Gauss weights are those of the unit triangle )
+		Normalization *= 2.0 * mArea;
+
 		return Normalization;
 	}
 } 

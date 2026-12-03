@@ -400,6 +400,9 @@ namespace Kratos
 			TEMProject += W[ gp ] * InvRho[ gp ] * cFr[ gp ];  
         }
 
+		// Jacobian of the triangle ( the Gauss weights are those of the unit triangle )
+		TEMProject *= 2.0 * mArea;
+
 		return TEMProject;
 	}
 
@@ -443,6 +446,9 @@ namespace Kratos
 		std::complex<double> cNormCoeff = Calculate_NrmCoeff();
 
 		Normalization *= cNormCoeff;
+
+		// Jacobian of the triangle ( the Gauss weights are those of the unit triangle )
+		Normalization *= 2.0 * mArea;
 
 		return Normalization;
 	}
